@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HSK Mastery & Freehand Writing Studio</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Google Fonts: Inter, Noto Sans SC (Chinese), and Sarabun (Thai) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Load Font Awesome for clean icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        /* Apply typography across Thai, English, and Simplified Chinese */
+        body {
+            font-family: 'Sarabun', 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .hanzi-font {
+            font-family: 'Noto Sans SC', serif;
+        }
+        /* Prevent page scrolling/pull-to-refresh while drawing with Apple Pencil or finger */
+        .drawing-canvas {
+            touch-action: none;
+            cursor: crosshair;
+        }
+        /* Custom subtle scrollbar for compound lists */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="navigateTo('home')">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xl hanzi-font shadow-sm">
+                    汉
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-slate-800 leading-tight">HSK Writing Studio</h1>
+                    <p class="text-xs text-slate-500">ฝึกเขียนอิสระ & คลังคำประสม HSK</p>
+                </div>
+            </div>
+
+            <!-- Navigation Pills -->
+            <nav class="flex items-center space-x-2">
+                <button id="nav-home" onclick="navigateTo('home')" class="px-3.5 py-2 rounded-xl text-sm font-medium transition flex items-center gap-2 bg-indigo-50 text-indigo-700">
+                    <i class="fa-solid fa-house"></i>
+                    <span class="hidden sm:inline">หน้าหลัก</span>
+                </button>
+                <button id="nav-study" onclick="navigateTo('study')" class="px-3.5 py-2 rounded-xl text-sm font-medium transition flex items-center gap-2 text-slate-600 hover:bg-slate-100">
+                    <i class="fa-solid fa-pen-nib"></i>
+                    <span class="hidden sm:inline">ฝึกเขียน & คำประสม</span>
+                </button>
+                <button id="nav-quiz" onclick="navigateTo('quiz')" class="px-3.5 py-2 rounded-xl text-sm font-medium transition flex items-center gap-2 text-slate-600 hover:bg-slate-100">
+                    <i class="fa-solid fa-list-check"></i>
+                    <span class="hidden sm:inline">แบบฝึกหัดท้ายบท</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Non-intrusive Toast Notification Box (Replaces alert()) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Confirmation Modal (Replaces confirm()) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100">
+            <h3 id="confirm-title" class="text-lg font-bold text-slate-800 mb-2">ยืนยันการดำเนินการ</h3>
+            <p id="confirm-message" class="text-sm text-slate-600 mb-6">คุณต้องการดำเนินการนี้ใช่หรือไม่?</p>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">ยกเลิก</button>
+                <button id="confirm-yes-btn" class="px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 text-white hover:bg-rose-700 transition">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+
+        <!-- ========================================================= -->
+        <!-- VIEW 1: HOME DASHBOARD (PROGRESS & CHAPTER SELECTION)     -->
+        <!-- ========================================================= -->
+        <section id="view-home" class="space-y-6">
+            <!-- Hero / Overall Progress Banner -->
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                    <div>
+                        <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 mb-2">
+                            สถิติความก้าวหน้าทั้งหมด (บันทึกอัตโนมัติในเครื่อง)
+                        </span>
+                        <h2 class="text-2xl font-bold text-slate-800">ภาพรวมการเรียนรู้ HSK ของคุณ</h2>
+                        <p class="text-sm text-slate-500 mt-1">ฝึกเขียนตัวอักษรจีน เรียนรู้คำประสมชุดละ 10 คำ และทำแบบฝึกหัดซ้ำได้ไม่จำกัด</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="startReviewMistakes()" id="btn-review-mistakes" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-amber-500 text-white hover:bg-amber-600 transition shadow-sm flex items-center gap-2">
+                            <i class="fa-solid fa-rotate-left"></i>
+                            <span>ทบทวนคำที่ต้องเน้น (<span id="stat-review-btn-count">0</span>)</span>
+                        </button>
+                        <button onclick="promptResetProgress()" class="px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition flex items-center gap-1.5" title="รีเซ็ตข้อมูลความคืบหน้า">
+                            <i class="fa-solid fa-trash-can"></i>
+                            <span class="hidden sm:inline">รีเซ็ตสถิติ</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 Progress Metric Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500">ตัวอักษรที่ฝึกเขียนแล้ว</span>
+                            <div class="w-8 h-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
+                                <i class="fa-solid fa-pen"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="stat-practiced" class="text-2xl font-bold text-slate-800">0</span>
+                            <span id="stat-total-chars" class="text-xs text-slate-500">/ 6 ตัว</span>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-1.5 mt-3">
+                            <div id="bar-practiced" class="bg-blue-600 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500">จำได้แม่นยำแล้ว</span>
+                            <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                                <i class="fa-solid fa-circle-check"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="stat-mastered" class="text-2xl font-bold text-emerald-700">0</span>
+                            <span class="text-xs text-slate-500">ตัวอักษร</span>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-1.5 mt-3">
+                            <div id="bar-mastered" class="bg-emerald-500 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500">ปักหมุดทบทวนซ้ำ</span>
+                            <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center">
+                                <i class="fa-solid fa-bookmark"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="stat-review" class="text-2xl font-bold text-amber-600">0</span>
+                            <span class="text-xs text-slate-500">ตัวอักษร</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-2.5">คลิกปุ่มด้านบนเพื่อฝึกเฉพาะกลุ่มนี้</p>
+                    </div>
+
+                    <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500">คะแนนสูงสุดแบบฝึกหัด</span>
+                            <div class="w-8 h-8 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center">
+                                <i class="fa-solid fa-trophy"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="stat-quiz-score" class="text-2xl font-bold text-purple-700">-</span>
+                            <span class="text-xs text-slate-500">เฉลี่ยทุกบท</span>
+                        </div>
+                        <p id="stat-quiz-attempts" class="text-[11px] text-slate-400 mt-2.5">ทำแบบทดสอบแล้ว 0 ครั้ง</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chapter Selection Grid -->
+            <div>
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-layer-group text-indigo-600"></i>
+                        <span>เลือกบทเรียนตามระดับ HSK</span>
+                    </h3>
+                    <span class="text-xs font-medium text-slate-500 bg-white px-3 py-1 rounded-full border border-slate-200">
+                        HSK 1 ชุดตัวอย่าง (60 คำประสม)
+                    </span>
+                </div>
+
+                <div id="chapter-cards-container" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <!-- Populated dynamically via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 2: FREEHAND WRITING & 10 COMPOUND WORDS STUDY        -->
+        <!-- ========================================================= -->
+        <section id="view-study" class="hidden space-y-6">
+            <!-- Study Top Bar: Chapter Selector & Character Switcher -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-3 w-full md:w-auto">
+                    <button onclick="navigateTo('home')" class="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition" title="กลับหน้าหลัก">
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span id="study-chapter-badge" class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-indigo-100 text-indigo-700">HSK 1 - บทที่ 1</span>
+                            <span id="study-mode-label" class="text-xs text-slate-500">หมวดการศึกษาและการเรียนรู้</span>
+                        </div>
+                        <h2 id="study-chapter-title" class="font-bold text-slate-800 text-base mt-0.5">พื้นฐานการเรียนและผู้คน</h2>
+                    </div>
+                </div>
+
+                <!-- Character Pills Navigation -->
+                <div id="study-char-pills" class="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-1 md:pb-0 justify-start md:justify-end">
+                    <!-- Character buttons injected via JS -->
+                </div>
+            </div>
+
+            <!-- Main Workspace: Left (Writing Board) & Right (10 Compound Words) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                <!-- Left Column: Character Info + Tianzige Freehand Canvas (5 cols) -->
+                <div class="lg:col-span-5 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-5">
+                    <!-- Target Character Header -->
+                    <div class="flex items-start justify-between border-b border-slate-100 pb-4">
+                        <div class="flex items-center gap-4">
+                            <div class="w-16 h-16 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-4xl font-bold text-indigo-900 hanzi-font">
+                                <span id="target-hanzi">学</span>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span id="target-pinyin" class="text-xl font-bold text-indigo-600">xué</span>
+                                    <button onclick="speakCurrentChar()" class="w-9 h-9 rounded-full bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95 transition flex items-center justify-center shadow-sm" title="ฟังเสียงอ่าน">
+                                        <i class="fa-solid fa-volume-high text-sm"></i>
+                                    </button>
+                                </div>
+                                <p id="target-meaning" class="text-base font-semibold text-slate-700 mt-1">เรียน, ศึกษา, วิชา</p>
+                            </div>
+                        </div>
+
+                        <!-- Mastery / Review Status Buttons -->
+                        <div class="flex flex-col gap-1.5">
+                            <button id="btn-toggle-mastered" onclick="toggleCharStatus('mastered')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-check"></i>
+                                <span>จำได้แล้ว</span>
+                            </button>
+                            <button id="btn-toggle-review" onclick="toggleCharStatus('review')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-bookmark"></i>
+                                <span>ทบทวนซ้ำ</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Canvas Toolbar -->
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-semibold text-slate-600 flex items-center gap-1.5">
+                            <i class="fa-solid fa-pen-fancy text-indigo-500"></i>
+                            กระดานฝึกเขียนอิสระ (รองรับ Apple Pencil)
+                        </span>
+                        <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-100 px-3 py-1.5 rounded-lg hover:bg-slate-200/70 transition">
+                            <input type="checkbox" id="toggle-watermark" checked onchange="redrawStudyCanvas()" class="rounded text-indigo-600 focus:ring-indigo-500">
+                            <span class="font-medium text-slate-700">แสดงลายน้ำต้นแบบ</span>
+                        </label>
+                    </div>
+
+                    <!-- Tianzige (9-Square Grid) Drawing Container -->
+                    <div class="relative w-full aspect-square max-w-[360px] mx-auto bg-amber-50/40 rounded-2xl border-2 border-slate-300 overflow-hidden shadow-inner">
+                        <canvas id="study-canvas" class="drawing-canvas w-full h-full block"></canvas>
+                    </div>
+
+                    <!-- Canvas Action Controls -->
+                    <div class="grid grid-cols-3 gap-2.5 pt-1">
+                        <button onclick="undoStudyStroke()" class="py-2.5 px-3 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-rotate-left"></i>
+                            <span>ย้อนกลับ</span>
+                        </button>
+                        <button onclick="clearStudyCanvas()" class="py-2.5 px-3 rounded-xl text-sm font-semibold bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-eraser"></i>
+                            <span>ล้างกระดาน</span>
+                        </button>
+                        <button onclick="nextStudyChar()" class="py-2.5 px-3 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition flex items-center justify-center gap-1.5 shadow-sm">
+                            <span>ตัวถัดไป</span>
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right Column: 10 Compound Words List (7 cols) -->
+                <div class="lg:col-span-7 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4 mb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-lg bg-indigo-600 text-white text-xs flex items-center justify-center font-bold">10</span>
+                                <span>คำประสมจากตัวอักษร "<span id="compound-header-char" class="hanzi-font text-indigo-600">学</span>"</span>
+                            </h3>
+                            <p class="text-xs text-slate-500 mt-0.5">กดปุ่มลำโพงเพื่อฟังเสียงอ่านทีละคำ หรือกดคัดลอกคำศัพท์</p>
+                        </div>
+                        <button onclick="startChapterQuiz(currentChapterId)" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm flex items-center gap-2 self-start sm:self-auto">
+                            <i class="fa-solid fa-graduation-cap"></i>
+                            <span>ทำแบบฝึกหัดบทนี้</span>
+                        </button>
+                    </div>
+
+                    <!-- 10 Compound Words Grid -->
+                    <div id="compound-list-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- 10 items injected dynamically via JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 3: REPEATABLE END-OF-CHAPTER QUIZ ENGINE (4 MODES)   -->
+        <!-- ========================================================= -->
+        <section id="view-quiz" class="hidden space-y-6">
+            <!-- Quiz Header & Mode Switcher -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-700">แบบฝึกหัดท้ายบท</span>
+                            <select id="quiz-chapter-select" onchange="changeQuizChapter(this.value)" class="text-xs font-semibold bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700 focus:outline-none">
+                                <!-- Options populated via JS -->
+                            </select>
+                        </div>
+                        <h2 class="text-xl font-bold text-slate-800 mt-1">ทดสอบความจำและการเขียน (ทำซ้ำได้ไม่จำกัด)</h2>
+                    </div>
+
+                    <!-- Global Quiz Repeat / Reset Buttons -->
+                    <div class="flex items-center gap-2">
+                        <button onclick="clearCurrentQuizAnswers()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-eraser"></i>
+                            <span>ลบคำตอบทำใหม่</span>
+                        </button>
+                        <button onclick="regenerateQuiz()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                            <span>สุ่มโจทย์ทำซ้ำ</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 Quiz Mode Tabs -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-2 pt-2 border-t border-slate-100">
+                    <button onclick="switchQuizMode('matching')" id="tab-quiz-matching" class="quiz-tab py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold border text-left transition flex items-center gap-2 bg-indigo-600 text-white border-indigo-600">
+                        <i class="fa-solid fa-link"></i>
+                        <span>1. จับคู่คำศัพท์</span>
+                    </button>
+                    <button onclick="switchQuizMode('mcq')" id="tab-quiz-mcq" class="quiz-tab py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold border text-left transition flex items-center gap-2 bg-white text-slate-600 border-slate-200 hover:bg-slate-50">
+                        <i class="fa-solid fa-list-ul"></i>
+                        <span>2. เลือกตอบความหมาย</span>
+                    </button>
+                    <button onclick="switchQuizMode('pinyin')" id="tab-quiz-pinyin" class="quiz-tab py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold border text-left transition flex items-center gap-2 bg-white text-slate-600 border-slate-200 hover:bg-slate-50">
+                        <i class="fa-solid fa-keyboard"></i>
+                        <span>3. ฝึกเขียน Pinyin</span>
+                    </button>
+                    <button onclick="switchQuizMode('dictation')" id="tab-quiz-dictation" class="quiz-tab py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold border text-left transition flex items-center gap-2 bg-white text-slate-600 border-slate-200 hover:bg-slate-50">
+                        <i class="fa-solid fa-pen-nib"></i>
+                        <span>4. เขียนจีนตามคำบอก</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dynamic Quiz Workspace Area -->
+            <div id="quiz-workspace" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 min-h-[400px]">
+                <!-- Rendered dynamically based on active quiz mode -->
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /* ==========================================================================
+           1. HSK DATASET (6 CORE CHARACTERS, EACH WITH 10 AUTHENTIC COMPOUND WORDS)
+           ========================================================================== */
+        const HSK_DATA = [
+            {
+                id: 'hsk1_ch1',
+                level: 'HSK 1',
+                chapterNum: 1,
+                title: 'บทที่ 1: การเรียนรู้ ผู้คน และขนาด',
+                description: 'ฝึกเขียนตัวอักษรพื้นฐานที่ใช้บ่อยที่สุด พร้อมคำประสมชุดละ 10 คำ',
+                characters: [
+                    {
+                        char: '学',
+                        pinyin: 'xué',
+                        meaning: 'เรียน, ศึกษา, วิชา',
+                        compounds: [
+                            { hanzi: '学习', pinyin: 'xuéxí', meaning: 'เรียน, ศึกษาหาความรู้' },
+                            { hanzi: '学生', pinyin: 'xuésheng', meaning: 'นักเรียน, นักศึกษา' },
+                            { hanzi: '学校', pinyin: 'xuéxiào', meaning: 'โรงเรียน' },
+                            { hanzi: '大学', pinyin: 'dàxué', meaning: 'มหาวิทยาลัย' },
+                            { hanzi: '小学', pinyin: 'xiǎoxué', meaning: 'โรงเรียนประถม' },
+                            { hanzi: '中学', pinyin: 'zhōngxué', meaning: 'โรงเรียนมัธยม' },
+                            { hanzi: '同学', pinyin: 'tóngxué', meaning: 'เพื่อนร่วมชั้นเรียน' },
+                            { hanzi: '科学', pinyin: 'kēxué', meaning: 'วิทยาศาสตร์' },
+                            { hanzi: '数学', pinyin: 'shùxué', meaning: 'คณิตศาสตร์' },
+                            { hanzi: '留学', pinyin: 'liúxué', meaning: 'เรียนต่อต่างประเทศ' }
+                        ]
+                    },
+                    {
+                        char: '人',
+                        pinyin: 'rén',
+                        meaning: 'คน, มนุษย์',
+                        compounds: [
+                            { hanzi: '中国人', pinyin: 'Zhōngguórén', meaning: 'คนจีน' },
+                            { hanzi: '泰国人', pinyin: 'Tàiguórén', meaning: 'คนไทย' },
+                            { hanzi: '男人', pinyin: 'nánrén', meaning: 'ผู้ชาย' },
+                            { hanzi: '女人', pinyin: 'nǚrén', meaning: 'ผู้หญิง' },
+                            { hanzi: '大人', pinyin: 'dàren', meaning: 'ผู้ใหญ่' },
+                            { hanzi: '老人', pinyin: 'lǎorén', meaning: 'คนชรา, ผู้สูงอายุ' },
+                            { hanzi: '工人', pinyin: 'gōngrén', meaning: 'คนงาน, กรรมกร' },
+                            { hanzi: '病人', pinyin: 'bìngrén', meaning: 'คนป่วย, ผู้ป่วย' },
+                            { hanzi: '客人', pinyin: 'kèrén', meaning: 'แขก, ผู้มาเยือน' },
+                            { hanzi: '人们', pinyin: 'rénmen', meaning: 'ผู้คนทั้งหลาย' }
+                        ]
+                    },
+                    {
+                        char: '大',
+                        pinyin: 'dà',
+                        meaning: 'ใหญ่, โต, มาก',
+                        compounds: [
+                            { hanzi: '大家', pinyin: 'dàjiā', meaning: 'ทุกคน, ทุกท่าน' },
+                            { hanzi: '大学', pinyin: 'dàxué', meaning: 'มหาวิทยาลัย' },
+                            { hanzi: '大小', pinyin: 'dàxiǎo', meaning: 'ขนาด (ใหญ่เล็ก)' },
+                            { hanzi: '大夫', pinyin: 'dàifu', meaning: 'แพทย์, คุณหมอ' },
+                            { hanzi: '大楼', pinyin: 'dàlóu', meaning: 'ตึกใหญ่, อาคารสูง' },
+                            { hanzi: '大门', pinyin: 'dàmén', meaning: 'ประตูใหญ่, ประตูทางเข้า' },
+                            { hanzi: '大概', pinyin: 'dàgài', meaning: 'ประมาณ, คร่าวๆ' },
+                            { hanzi: '大方', pinyin: 'dàfang', meaning: 'ใจกว้าง, สง่าผ่าเผย' },
+                            { hanzi: '大声', pinyin: 'dàshēng', meaning: 'เสียงดัง' },
+                            { hanzi: '广大', pinyin: 'guǎngdà', meaning: 'กว้างใหญ่ไพศาล' }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'hsk1_ch2',
+                level: 'HSK 1',
+                chapterNum: 2,
+                title: 'บทที่ 2: ความดีงาม ศูนย์กลาง และธรรมชาติ',
+                description: 'ต่อยอดคำศัพท์หมวดคุณลักษณะ ทิศทาง และสิ่งรอบตัวในชีวิตประจำวัน',
+                characters: [
+                    {
+                        char: '好',
+                        pinyin: 'hǎo',
+                        meaning: 'ดี, สบาย, ชอบ',
+                        compounds: [
+                            { hanzi: '你好', pinyin: 'nǐhǎo', meaning: 'สวัสดี' },
+                            { hanzi: '好吃', pinyin: 'hǎochī', meaning: 'อร่อย' },
+                            { hanzi: '好喝', pinyin: 'hǎohē', meaning: 'อร่อย (เครื่องดื่ม)' },
+                            { hanzi: '好看', pinyin: 'hǎokàn', meaning: 'ดูดี, สวย, น่าดู' },
+                            { hanzi: '好听', pinyin: 'hǎotīng', meaning: 'ไพเราะ, น่าฟัง' },
+                            { hanzi: '好玩', pinyin: 'hǎowán', meaning: 'สนุก, น่าเล่น' },
+                            { hanzi: '好人', pinyin: 'hǎorén', meaning: 'คนดี' },
+                            { hanzi: '好事', pinyin: 'hǎoshì', meaning: 'เรื่องดีๆ, ความดี' },
+                            { hanzi: '友好', pinyin: 'yǒuhǎo', meaning: 'เป็นมิตร, ไมตรีจิต' },
+                            { hanzi: '爱好', pinyin: 'àihào', meaning: 'งานอดิเรก, ความชอบ' }
+                        ]
+                    },
+                    {
+                        char: '中',
+                        pinyin: 'zhōng',
+                        meaning: 'กลาง, ใน, ประเทศจีน',
+                        compounds: [
+                            { hanzi: '中国', pinyin: 'Zhōngguó', meaning: 'ประเทศจีน' },
+                            { hanzi: '中文', pinyin: 'Zhōngwén', meaning: 'ภาษาจีน' },
+                            { hanzi: '中午', pinyin: 'zhōngwǔ', meaning: 'ตอนเที่ยง' },
+                            { hanzi: '中间', pinyin: 'zhōngjiān', meaning: 'ตรงกลาง, ระหว่าง' },
+                            { hanzi: '中学', pinyin: 'zhōngxué', meaning: 'โรงเรียนมัธยม' },
+                            { hanzi: '中心', pinyin: 'zhōngxīn', meaning: 'ศูนย์กลาง, ใจกลาง' },
+                            { hanzi: '中餐', pinyin: 'zhōngcān', meaning: 'อาหารจีน, มื้อเที่ยง' },
+                            { hanzi: '中医', pinyin: 'zhōngyī', meaning: 'แพทย์แผนจีน' },
+                            { hanzi: '空中', pinyin: 'kōngzhōng', meaning: 'กลางอากาศ, ในท้องฟ้า' },
+                            { hanzi: '心中', pinyin: 'xīnzhōng', meaning: 'ในใจ' }
+                        ]
+                    },
+                    {
+                        char: '水',
+                        pinyin: 'shuǐ',
+                        meaning: 'น้ำ, ของเหลว',
+                        compounds: [
+                            { hanzi: '水果', pinyin: 'shuǐguǒ', meaning: 'ผลไม้' },
+                            { hanzi: '喝水', pinyin: 'hēshuǐ', meaning: 'ดื่มน้ำ' },
+                            { hanzi: '开水', pinyin: 'kāishuǐ', meaning: 'น้ำต้มสุก, น้ำร้อน' },
+                            { hanzi: '冷水', pinyin: 'lěngshuǐ', meaning: 'น้ำเย็น' },
+                            { hanzi: '热水', pinyin: 'rèshuǐ', meaning: 'น้ำร้อน' },
+                            { hanzi: '水平', pinyin: 'shuǐpíng', meaning: 'ระดับ, มาตรฐาน' },
+                            { hanzi: '水饺', pinyin: 'shuǐjiǎo', meaning: 'เกี๊ยวต้ม' },
+                            { hanzi: '汗水', pinyin: 'hànshuǐ', meaning: 'เหงื่อ' },
+                            { hanzi: '泪水', pinyin: 'lèishuǐ', meaning: 'น้ำตา' },
+                            { hanzi: '山水', pinyin: 'shānshuǐ', meaning: 'ภูเขาและแม่น้ำ (ทิวทัศน์)' }
+                        ]
+                    }
+                ]
+            }
+        ];
+
+        /* ==========================================================================
+           2. APPLICATION STATE & LOCALSTORAGE PERSISTENCE
+           ========================================================================== */
+        const STORAGE_KEY = 'hsk_writing_studio_progress_v1';
+
+        let appState = {
+            practicedChars: [],   // Array of character strings e.g. ['学', '人']
+            masteredChars: [],    // Array of mastered character strings
+            reviewChars: [],      // Array of flagged character strings for review
+            quizScores: {}        // Map of chapterId -> best percentage score
+        };
+
+        // Active UI navigation & study states
+        let currentView = 'home';
+        let currentChapterId = 'hsk1_ch1';
+        let isReviewOnlyMode = false;
+        let currentCharIndex = 0;
+
+        // Study Canvas Drawing State
+        let studyCanvas, studyCtx;
+        let isDrawing = false;
+        let studyStrokes = [];    // Stores arrays of {x, y} points for Undo functionality
+        let currentStroke = [];
+
+        // Quiz Engine State
+        let currentQuizChapterId = 'hsk1_ch1';
+        let currentQuizMode = 'matching';
+        let quizItems = [];       // Active pool of words for current quiz
+        let matchingState = { selectedLeft: null, matchedPairs: [], leftList: [], rightList: [] };
+        let mcqAnswers = {};      // Map of index -> selected option index
+        let pinyinInputs = {};    // Map of index -> user typed string
+        let pinyinChecked = false;
+        let dictationIndex = 0;
+        let dictationRevealed = false;
+        let dictationCanvas, dictationCtx;
+        let dictationStrokes = [];
+        let isDictationDrawing = false;
+        let currentDictationStroke = [];
+
+        // Load saved progress from localStorage
+        function loadProgress() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    appState = {
+                        practicedChars: parsed.practicedChars || [],
+                        masteredChars: parsed.masteredChars || [],
+                        reviewChars: parsed.reviewChars || [],
+                        quizScores: parsed.quizScores || {}
+                    };
+                }
+            } catch (e) {
+                console.error('Failed to load progress:', e);
+            }
+        }
+
+        // Save current progress to localStorage
+        function saveProgress() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                updateDashboardStats();
+            } catch (e) {
+                console.error('Failed to save progress:', e);
+            }
+        }
+
+        /* ==========================================================================
+           3. AUDIO SYNTHESIS (WEB SPEECH API - CHINESE MANDARIN)
+           ========================================================================== */
+        function speakChinese(text) {
+            if (!('speechSynthesis' in window)) {
+                showToast('เบราว์เซอร์นี้ไม่รองรับเสียงอ่านสังเคราะห์', 'error');
+                return;
+            }
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'zh-CN';
+            utterance.rate = 0.85; // Slightly slower for clear learner pronunciation
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function speakCurrentChar() {
+            const charObj = getActiveCharList()[currentCharIndex];
+            if (charObj) speakChinese(charObj.char);
+        }
+
+        /* ==========================================================================
+           4. UI NOTIFICATIONS & MODAL HELPERS (NO ALERT/CONFIRM)
+           ========================================================================== */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-slate-800 text-white',
+                success: 'bg-emerald-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                error: 'bg-rose-600 text-white'
+            };
+            toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+
+        let confirmCallback = null;
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirm-yes-btn').addEventListener('click', () => {
+            if (confirmCallback) confirmCallback();
+            closeConfirmModal();
+        });
+
+        /* ==========================================================================
+           5. NAVIGATION & HOME DASHBOARD RENDERING
+           ========================================================================== */
+        function navigateTo(viewName) {
+            currentView = viewName;
+            ['home', 'study', 'quiz'].forEach(v => {
+                document.getElementById(`view-${v}`).classList.add('hidden');
+                const navBtn = document.getElementById(`nav-${v}`);
+                navBtn.classList.remove('bg-indigo-50', 'text-indigo-700');
+                navBtn.classList.add('text-slate-600', 'hover:bg-slate-100');
+            });
+
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+            const activeNav = document.getElementById(`nav-${viewName}`);
+            activeNav.classList.add('bg-indigo-50', 'text-indigo-700');
+            activeNav.classList.remove('text-slate-600', 'hover:bg-slate-100');
+
+            if (viewName === 'home') {
+                updateDashboardStats();
+                renderChapterCards();
+            } else if (viewName === 'study') {
+                renderStudyView();
+                setTimeout(resizeStudyCanvas, 50);
+            } else if (viewName === 'quiz') {
+                initQuizView();
+            }
+        }
+
+        function getAllCharacters() {
+            return HSK_DATA.flatMap(ch => ch.characters);
+        }
+
+        function updateDashboardStats() {
+            const allChars = getAllCharacters();
+            const total = allChars.length;
+            const practiced = appState.practicedChars.length;
+            const mastered = appState.masteredChars.length;
+            const review = appState.reviewChars.length;
+
+            document.getElementById('stat-practiced').textContent = practiced;
+            document.getElementById('stat-total-chars').textContent = `/ ${total} ตัว`;
+            document.getElementById('bar-practiced').style.width = `${total ? Math.round((practiced / total) * 100) : 0}%`;
+
+            document.getElementById('stat-mastered').textContent = mastered;
+            document.getElementById('bar-mastered').style.width = `${total ? Math.round((mastered / total) * 100) : 0}%`;
+
+            document.getElementById('stat-review').textContent = review;
+            document.getElementById('stat-review-btn-count').textContent = review;
+
+            // Calculate average quiz best score
+            const scores = Object.values(appState.quizScores);
+            if (scores.length > 0) {
+                const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+                document.getElementById('stat-quiz-score').textContent = `${avg}%`;
+                document.getElementById('stat-quiz-attempts').textContent = `บันทึกผลแล้ว ${scores.length} บทเรียน`;
+            } else {
+                document.getElementById('stat-quiz-score').textContent = '-';
+                document.getElementById('stat-quiz-attempts').textContent = 'ยังไม่มีประวัติการทำแบบฝึกหัด';
+            }
+        }
+
+        function renderChapterCards() {
+            const container = document.getElementById('chapter-cards-container');
+            container.innerHTML = '';
+
+            HSK_DATA.forEach(chapter => {
+                const totalInCh = chapter.characters.length;
+                const masteredInCh = chapter.characters.filter(c => appState.masteredChars.includes(c.char)).length;
+                const progressPct = Math.round((masteredInCh / totalInCh) * 100);
+                const bestQuiz = appState.quizScores[chapter.id] !== undefined ? `${appState.quizScores[chapter.id]}%` : 'ยังไม่ทำ';
+
+                const charBadges = chapter.characters.map(c => {
+                    const isMastered = appState.masteredChars.includes(c.char);
+                    const isReview = appState.reviewChars.includes(c.char);
+                    let badgeStyle = 'bg-slate-100 text-slate-700 border-slate-200';
+                    if (isMastered) badgeStyle = 'bg-emerald-50 text-emerald-700 border-emerald-300';
+                    else if (isReview) badgeStyle = 'bg-amber-50 text-amber-700 border-amber-300';
+
+                    return `<span class="w-9 h-9 rounded-xl border ${badgeStyle} flex items-center justify-center font-bold hanzi-font text-lg">${c.char}</span>`;
+                }).join('');
+
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl p-5 shadow-sm border border-slate-200 hover:border-indigo-300 transition flex flex-col justify-between space-y-4';
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700">${chapter.level}</span>
+                            <span class="text-xs font-medium text-slate-500">คะแนนแบบฝึกหัด: <strong class="text-slate-700">${bestQuiz}</strong></span>
+                        </div>
+                        <h4 class="text-lg font-bold text-slate-800">${chapter.title}</h4>
+                        <p class="text-xs text-slate-500 mt-1">${chapter.description}</p>
+
+                        <div class="flex items-center gap-2 mt-4">
+                            ${charBadges}
+                            <span class="text-xs text-slate-400 ml-1">(${totalInCh * 10} คำประสม)</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 pt-2 border-t border-slate-100">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-500">ความคืบหน้าการจำ</span>
+                                <span class="font-semibold text-indigo-600">${masteredInCh}/${totalInCh} ตัว (${progressPct}%)</span>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-full h-2">
+                                <div class="bg-indigo-600 h-2 rounded-full transition-all" style="width: ${progressPct}%"></div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button onclick="openChapterStudy('${chapter.id}')" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition flex items-center justify-center gap-1.5 shadow-sm">
+                                <i class="fa-solid fa-pen-nib"></i>
+                                <span>ฝึกเขียน & คำประสม</span>
+                            </button>
+                            <button onclick="startChapterQuiz('${chapter.id}')" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-list-check"></i>
+                                <span>ทำแบบฝึกหัด</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function openChapterStudy(chapterId) {
+            isReviewOnlyMode = false;
+            currentChapterId = chapterId;
+            currentCharIndex = 0;
+            navigateTo('study');
+        }
+
+        function startReviewMistakes() {
+            if (appState.reviewChars.length === 0) {
+                showToast('ยังไม่มีตัวอักษรที่ปักหมุดทบทวนซ้ำครับ', 'warning');
+                return;
+            }
+            isReviewOnlyMode = true;
+            currentCharIndex = 0;
+            navigateTo('study');
+        }
+
+        function promptResetProgress() {
+            openConfirmModal(
+                'รีเซ็ตสถิติความคืบหน้าทั้งหมด',
+                'ข้อมูลตัวอักษรที่ฝึกเขียนแล้ว คำที่ปักหมุด และคะแนนแบบฝึกหัดจะถูกลบทั้งหมด คุณแน่ใจหรือไม่?',
+                () => {
+                    appState = { practicedChars: [], masteredChars: [], reviewChars: [], quizScores: {} };
+                    saveProgress();
+                    renderChapterCards();
+                    showToast('รีเซ็ตข้อมูลความคืบหน้าเรียบร้อยแล้ว', 'success');
+                }
+            );
+        }
+
+        /* ==========================================================================
+           6. FREEHAND STUDY VIEW & TIANZIGE CANVAS ENGINE
+           ========================================================================== */
+        function getActiveCharList() {
+            if (isReviewOnlyMode) {
+                const flagged = getAllCharacters().filter(c => appState.reviewChars.includes(c.char));
+                return flagged.length > 0 ? flagged : HSK_DATA[0].characters;
+            }
+            const chapter = HSK_DATA.find(ch => ch.id === currentChapterId) || HSK_DATA[0];
+            return chapter.characters;
+        }
+
+        function renderStudyView() {
+            const charList = getActiveCharList();
+            if (currentCharIndex >= charList.length) currentCharIndex = 0;
+            const currentObj = charList[currentCharIndex];
+
+            // Header Info
+            if (isReviewOnlyMode) {
+                document.getElementById('study-chapter-badge').textContent = 'โหมดทบทวนพิเศษ';
+                document.getElementById('study-mode-label').textContent = 'เฉพาะตัวอักษรที่ปักหมุดไว้';
+                document.getElementById('study-chapter-title').textContent = `รายการทบทวนซ้ำ (${charList.length} ตัว)`;
+            } else {
+                const chapter = HSK_DATA.find(ch => ch.id === currentChapterId) || HSK_DATA[0];
+                document.getElementById('study-chapter-badge').textContent = `${chapter.level} - บทที่ ${chapter.chapterNum}`;
+                document.getElementById('study-mode-label').textContent = 'ฝึกเขียน & คลังคำประสม';
+                document.getElementById('study-chapter-title').textContent = chapter.title;
+            }
+
+            // Character Pills
+            const pillsContainer = document.getElementById('study-char-pills');
+            pillsContainer.innerHTML = charList.map((item, idx) => {
+                const isActive = idx === currentCharIndex;
+                const isMastered = appState.masteredChars.includes(item.char);
+                return `
+                    <button onclick="selectStudyChar(${idx})" class="relative px-3.5 py-2 rounded-xl font-bold hanzi-font text-lg transition border ${isActive ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                        ${item.char}
+                        ${isMastered ? '<span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white"></span>' : ''}
+                    </button>
+                `;
+            }).join('');
+
+            // Target Character Details
+            document.getElementById('target-hanzi').textContent = currentObj.char;
+            document.getElementById('target-pinyin').textContent = currentObj.pinyin;
+            document.getElementById('target-meaning').textContent = currentObj.meaning;
+            document.getElementById('compound-header-char').textContent = currentObj.char;
+
+            // Update Mastered / Review toggle button appearances
+            const isMastered = appState.masteredChars.includes(currentObj.char);
+            const isReview = appState.reviewChars.includes(currentObj.char);
+
+            const btnMastered = document.getElementById('btn-toggle-mastered');
+            btnMastered.className = isMastered
+                ? 'px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-emerald-600 text-white border-emerald-600'
+                : 'px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-white text-slate-600 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700';
+
+            const btnReview = document.getElementById('btn-toggle-review');
+            btnReview.className = isReview
+                ? 'px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-amber-500 text-white border-amber-500'
+                : 'px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-white text-slate-600 border-slate-200 hover:bg-amber-50 hover:text-amber-700';
+
+            // Render 10 Compound Words
+            const compoundContainer = document.getElementById('compound-list-container');
+            compoundContainer.innerHTML = currentObj.compounds.map((comp, idx) => `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/30 transition flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="text-xs font-bold text-slate-400 w-4">${idx + 1}.</span>
+                        <div class="min-w-0">
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-lg font-bold text-slate-800 hanzi-font">${comp.hanzi}</span>
+                                <span class="text-xs font-semibold text-indigo-600">${comp.pinyin}</span>
+                            </div>
+                            <p class="text-xs text-slate-600 truncate">${comp.meaning}</p>
+                        </div>
+                    </div>
+                    <button onclick="speakChinese('${comp.hanzi}')" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-indigo-600 hover:border-indigo-300 flex items-center justify-center shrink-0 transition" title="ฟังเสียงคำนี้">
+                        <i class="fa-solid fa-volume-high text-xs"></i>
+                    </button>
+                </div>
+            `).join('');
+
+            // Reset strokes when switching character
+            studyStrokes = [];
+            redrawStudyCanvas();
+        }
+
+        function selectStudyChar(index) {
+            currentCharIndex = index;
+            renderStudyView();
+        }
+
+        function nextStudyChar() {
+            const list = getActiveCharList();
+            currentCharIndex = (currentCharIndex + 1) % list.length;
+            renderStudyView();
+        }
+
+        function toggleCharStatus(type) {
+            const char = getActiveCharList()[currentCharIndex].char;
+            if (type === 'mastered') {
+                if (appState.masteredChars.includes(char)) {
+                    appState.masteredChars = appState.masteredChars.filter(c => c !== char);
+                } else {
+                    appState.masteredChars.push(char);
+                    // Automatically remove from review list if marked as mastered
+                    appState.reviewChars = appState.reviewChars.filter(c => c !== char);
+                    if (!appState.practicedChars.includes(char)) appState.practicedChars.push(char);
+                    showToast(`บันทึก "${char}" ว่าจำได้แม่นยำแล้ว!`, 'success');
+                }
+            } else if (type === 'review') {
+                if (appState.reviewChars.includes(char)) {
+                    appState.reviewChars = appState.reviewChars.filter(c => c !== char);
+                } else {
+                    appState.reviewChars.push(char);
+                    showToast(`ปักหมุด "${char}" ไว้ในรายการทบทวนซ้ำ`, 'warning');
+                }
+            }
+            saveProgress();
+            renderStudyView();
+        }
+
+        // Initialize Study Canvas Pointer Events (Supports Apple Pencil, Touch, and Mouse)
+        function initStudyCanvas() {
+            studyCanvas = document.getElementById('study-canvas');
+            studyCtx = studyCanvas.getContext('2d');
+
+            const getCoords = (e) => {
+                const rect = studyCanvas.getBoundingClientRect();
+                return {
+                    x: (e.clientX - rect.left) / rect.width,
+                    y: (e.clientY - rect.top) / rect.height
+                };
+            };
+
+            studyCanvas.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                studyCanvas.setPointerCapture(e.pointerId);
+                isDrawing = true;
+                currentStroke = [getCoords(e)];
+                redrawStudyCanvas();
+
+                // Record character as practiced once user starts writing
+                const char = getActiveCharList()[currentCharIndex].char;
+                if (!appState.practicedChars.includes(char)) {
+                    appState.practicedChars.push(char);
+                    saveProgress();
+                }
+            });
+
+            studyCanvas.addEventListener('pointermove', (e) => {
+                if (!isDrawing) return;
+                e.preventDefault();
+                currentStroke.push(getCoords(e));
+                redrawStudyCanvas();
+            });
+
+            const stopDrawing = (e) => {
+                if (!isDrawing) return;
+                isDrawing = false;
+                if (currentStroke.length > 0) {
+                    studyStrokes.push(currentStroke);
+                    currentStroke = [];
+                }
+                redrawStudyCanvas();
+            };
+
+            studyCanvas.addEventListener('pointerup', stopDrawing);
+            studyCanvas.addEventListener('pointercancel', stopDrawing);
+        }
+
+        function resizeStudyCanvas() {
+            if (!studyCanvas) return;
+            const rect = studyCanvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            studyCanvas.width = rect.width * dpr;
+            studyCanvas.height = rect.height * dpr;
+            studyCtx.scale(dpr, dpr);
+            redrawStudyCanvas();
+        }
+
+        // Draw Tianzige (9-Square Chinese Calligraphy Grid) + Watermark + User Strokes
+        function drawTianzigeGrid(ctx, width, height, watermarkChar = '') {
+            ctx.clearRect(0, 0, width, height);
+
+            // Outer border lines & inner dashed crosshairs
+            ctx.save();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([6, 6]);
+
+            // Vertical & Horizontal center lines
+            ctx.beginPath();
+            ctx.moveTo(width / 2, 0);
+            ctx.lineTo(width / 2, height);
+            ctx.moveTo(0, height / 2);
+            ctx.lineTo(width, height / 2);
+            // Diagonal guidelines (Mi-zi-ge style subtle assist)
+            ctx.moveTo(0, 0);
+            ctx.lineTo(width, height);
+            ctx.moveTo(width, 0);
+            ctx.lineTo(0, height);
+            ctx.stroke();
+            ctx.restore();
+
+            // Faint Watermark Character Guide
+            if (watermarkChar) {
+                ctx.save();
+                ctx.fillStyle = 'rgba(148, 163, 184, 0.24)';
+                ctx.font = `bold ${Math.floor(width * 0.72)}px "Noto Sans SC", serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(watermarkChar, width / 2, height / 2 + (width * 0.03));
+                ctx.restore();
+            }
+        }
+
+        function renderStrokesOnCanvas(ctx, width, height, strokesList, activeStroke) {
+            ctx.save();
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = Math.max(6, width * 0.024);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            const all = activeStroke.length > 0 ? [...strokesList, activeStroke] : strokesList;
+            all.forEach(stroke => {
+                if (stroke.length === 0) return;
+                ctx.beginPath();
+                ctx.moveTo(stroke[0].x * width, stroke[0].y * height);
+                if (stroke.length === 1) {
+                    ctx.lineTo(stroke[0].x * width + 0.1, stroke[0].y * height);
+                } else {
+                    for (let i = 1; i < stroke.length; i++) {
+                        ctx.lineTo(stroke[i].x * width, stroke[i].y * height);
+                    }
+                }
+                ctx.stroke();
+            });
+            ctx.restore();
+        }
+
+        function redrawStudyCanvas() {
+            if (!studyCanvas || !studyCtx) return;
+            const rect = studyCanvas.parentElement.getBoundingClientRect();
+            const showWatermark = document.getElementById('toggle-watermark').checked;
+            const charObj = getActiveCharList()[currentCharIndex];
+            const watermark = (showWatermark && charObj) ? charObj.char : '';
+
+            drawTianzigeGrid(studyCtx, rect.width, rect.height, watermark);
+            renderStrokesOnCanvas(studyCtx, rect.width, rect.height, studyStrokes, currentStroke);
+        }
+
+        function clearStudyCanvas() {
+            studyStrokes = [];
+            currentStroke = [];
+            redrawStudyCanvas();
+        }
+
+        function undoStudyStroke() {
+            if (studyStrokes.length > 0) {
+                studyStrokes.pop();
+                redrawStudyCanvas();
+            }
+        }
+
+        /* ==========================================================================
+           7. REPEATABLE END-OF-CHAPTER QUIZ ENGINE (4 INTERACTIVE MODES)
+           ========================================================================== */
+        function startChapterQuiz(chapterId) {
+            currentQuizChapterId = chapterId;
+            navigateTo('quiz');
+        }
+
+        function initQuizView() {
+            // Populate chapter dropdown
+            const select = document.getElementById('quiz-chapter-select');
+            select.innerHTML = HSK_DATA.map(ch =>
+                `<option value="${ch.id}" ${ch.id === currentQuizChapterId ? 'selected' : ''}>${ch.level} - ${ch.title}</option>`
+            ).join('');
+
+            regenerateQuiz();
+        }
+
+        function changeQuizChapter(chapterId) {
+            currentQuizChapterId = chapterId;
+            regenerateQuiz();
+        }
+
+        function switchQuizMode(mode) {
+            currentQuizMode = mode;
+            document.querySelectorAll('.quiz-tab').forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'text-white', 'border-indigo-600');
+                btn.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
+            });
+            const activeTab = document.getElementById(`tab-quiz-${mode}`);
+            activeTab.classList.add('bg-indigo-600', 'text-white', 'border-indigo-600');
+            activeTab.classList.remove('bg-white', 'text-slate-600', 'border-slate-200');
+
+            renderActiveQuizMode();
+        }
+
+        // Build a randomized pool of 6 words (core characters + compounds) from the selected chapter
+        function regenerateQuiz() {
+            const chapter = HSK_DATA.find(ch => ch.id === currentQuizChapterId) || HSK_DATA[0];
+            const pool = [];
+
+            chapter.characters.forEach(c => {
+                pool.push({ hanzi: c.char, pinyin: c.pinyin, meaning: c.meaning });
+                // Pick 2 random compound words per character
+                const shuffledCompounds = [...c.compounds].sort(() => Math.random() - 0.5).slice(0, 2);
+                shuffledCompounds.forEach(comp => pool.push(comp));
+            });
+
+            quizItems = pool.sort(() => Math.random() - 0.5).slice(0, 6);
+            clearCurrentQuizAnswers(false);
+        }
+
+        function clearCurrentQuizAnswers(notify = true) {
+            // Reset Mode A: Matching
+            const leftShuffled = [...quizItems].sort(() => Math.random() - 0.5);
+            const rightShuffled = [...quizItems].sort(() => Math.random() - 0.5);
+            matchingState = {
+                selectedLeft: null,
+                matchedPairs: [],
+                leftList: leftShuffled,
+                rightList: rightShuffled
+            };
+
+            // Reset Mode B: Multiple Choice
+            mcqAnswers = {};
+            quizItems.forEach((item, idx) => {
+                // Generate 3 distractors from all chapters
+                const allWords = getAllCharacters().flatMap(c => [{ hanzi: c.char, pinyin: c.pinyin, meaning: c.meaning }, ...c.compounds]);
+                const distractors = allWords
+                    .filter(w => w.hanzi !== item.hanzi)
+                    .sort(() => Math.random() - 0.5)
+                    .slice(0, 3);
+                item.mcqOptions = [item, ...distractors].sort(() => Math.random() - 0.5);
+            });
+
+            // Reset Mode C: Pinyin Writing
+            pinyinInputs = {};
+            pinyinChecked = false;
+
+            // Reset Mode D: Dictation
+            dictationIndex = 0;
+            dictationRevealed = false;
+            dictationStrokes = [];
+            currentDictationStroke = [];
+
+            renderActiveQuizMode();
+            if (notify) showToast('ลบคำตอบเรียบร้อย สามารถทำใหม่ได้ทันที', 'info');
+        }
+
+        function renderActiveQuizMode() {
+            const workspace = document.getElementById('quiz-workspace');
+            if (currentQuizMode === 'matching') renderMatchingQuiz(workspace);
+            else if (currentQuizMode === 'mcq') renderMcqQuiz(workspace);
+            else if (currentQuizMode === 'pinyin') renderPinyinQuiz(workspace);
+            else if (currentQuizMode === 'dictation') renderDictationQuiz(workspace);
+        }
+
+        /* --- QUIZ MODE A: MATCHING (ตัวอักษร <-> Pinyin & ความหมาย) --- */
+        function renderMatchingQuiz(container) {
+            const allMatched = matchingState.matchedPairs.length === quizItems.length;
+
+            const leftHtml = matchingState.leftList.map(item => {
+                const isMatched = matchingState.matchedPairs.includes(item.hanzi);
+                const isSelected = matchingState.selectedLeft === item.hanzi;
+                let cls = 'bg-white border-slate-200 hover:border-indigo-400 text-slate-800';
+                if (isMatched) cls = 'bg-emerald-50 border-emerald-300 text-emerald-700 opacity-60 cursor-default';
+                else if (isSelected) cls = 'bg-indigo-600 border-indigo-600 text-white shadow-md scale-[1.01]';
+
+                return `
+                    <button onclick="selectMatchingLeft('${item.hanzi}')" ${isMatched ? 'disabled' : ''} class="w-full p-4 rounded-xl border-2 text-left transition flex items-center justify-between ${cls}">
+                        <span class="text-2xl font-bold hanzi-font">${item.hanzi}</span>
+                        <span onclick="event.stopPropagation(); speakChinese('${item.hanzi}')" class="w-8 h-8 rounded-lg bg-black/5 flex items-center justify-center text-xs hover:bg-black/10">
+                            <i class="fa-solid fa-volume-high"></i>
+                        </span>
+                    </button>
+                `;
+            }).join('');
+
+            const rightHtml = matchingState.rightList.map(item => {
+                const isMatched = matchingState.matchedPairs.includes(item.hanzi);
+                let cls = 'bg-white border-slate-200 hover:border-indigo-400 text-slate-700';
+                if (isMatched) cls = 'bg-emerald-50 border-emerald-300 text-emerald-700 opacity-60 cursor-default';
+
+                return `
+                    <button onclick="selectMatchingRight('${item.hanzi}')" ${isMatched ? 'disabled' : ''} class="w-full p-4 rounded-xl border-2 text-left transition ${cls}">
+                        <div class="font-bold text-sm text-indigo-600 ${isMatched ? 'text-emerald-700' : ''}">${item.pinyin}</div>
+                        <div class="text-xs text-slate-600 mt-0.5">${item.meaning}</div>
+                    </button>
+                `;
+            }).join('');
+
+            container.innerHTML = `
+                <div class="space-y-5">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="font-bold text-slate-800">โหมดจับคู่: แตะเลือกคำศัพท์จีนฝั่งซ้าย แล้วแตะคู่ Pinyin + ความหมายฝั่งขวา</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">จับคู่สำเร็จแล้ว ${matchingState.matchedPairs.length} / ${quizItems.length} คู่</p>
+                        </div>
+                        ${allMatched ? `<span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700"><i class="fa-solid fa-circle-check mr-1"></i>ยอดเยี่ยม! จับคู่ครบแล้ว</span>` : ''}
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 sm:gap-8">
+                        <div class="space-y-3">${leftHtml}</div>
+                        <div class="space-y-3">${rightHtml}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function selectMatchingLeft(hanzi) {
+            if (matchingState.matchedPairs.includes(hanzi)) return;
+            matchingState.selectedLeft = hanzi;
+            speakChinese(hanzi);
+            renderActiveQuizMode();
+        }
+
+        function selectMatchingRight(hanzi) {
+            if (!matchingState.selectedLeft) {
+                showToast('กรุณาเลือกคำศัพท์จีนฝั่งซ้ายก่อนครับ', 'warning');
+                return;
+            }
+            if (matchingState.selectedLeft === hanzi) {
+                matchingState.matchedPairs.push(hanzi);
+                matchingState.selectedLeft = null;
+                if (matchingState.matchedPairs.length === quizItems.length) {
+                    recordChapterQuizScore(100);
+                    showToast('เก่งมาก! จับคู่ถูกต้องครบทุกข้อ (100%)', 'success');
+                }
+            } else {
+                showToast('ยังไม่ตรงกัน ลองใหม่อีกครั้งครับ', 'error');
+                matchingState.selectedLeft = null;
+            }
+            renderActiveQuizMode();
+        }
+
+        /* --- QUIZ MODE B: MULTIPLE CHOICE (เลือกคำตอบที่ถูกต้อง) --- */
+        function renderMcqQuiz(container) {
+            let correctCount = 0;
+            const answeredCount = Object.keys(mcqAnswers).length;
+
+            const cardsHtml = quizItems.map((item, qIdx) => {
+                const selectedIdx = mcqAnswers[qIdx];
+                const isAnswered = selectedIdx !== undefined;
+                if (isAnswered && item.mcqOptions[selectedIdx].hanzi === item.hanzi) correctCount++;
+
+                const optionsHtml = item.mcqOptions.map((opt, oIdx) => {
+                    const isThisSelected = selectedIdx === oIdx;
+                    const isThisCorrect = opt.hanzi === item.hanzi;
+                    let btnCls = 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-700';
+
+                    if (isAnswered) {
+                        if (isThisCorrect) btnCls = 'bg-emerald-50 border-emerald-500 text-emerald-800 font-semibold';
+                        else if (isThisSelected && !isThisCorrect) btnCls = 'bg-rose-50 border-rose-500 text-rose-800';
+                    }
+
+                    return `
+                        <button onclick="selectMcqOption(${qIdx}, ${oIdx})" class="p-3 rounded-xl border text-left text-xs sm:text-sm transition ${btnCls}">
+                            <div class="font-bold text-indigo-700">${opt.pinyin}</div>
+                            <div class="mt-0.5">${opt.meaning}</div>
+                        </button>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <span class="text-xs font-bold text-slate-400">ข้อที่ ${qIdx + 1}</span>
+                                <span class="text-2xl font-bold hanzi-font text-slate-800">${item.hanzi}</span>
+                                <button onclick="speakChinese('${item.hanzi}')" class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 flex items-center justify-center text-xs">
+                                    <i class="fa-solid fa-volume-high"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            ${optionsHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            container.innerHTML = `
+                <div class="space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-bold text-slate-800">โหมดเลือกตอบ: เลือกคำอ่าน Pinyin และความหมายที่ตรงกับตัวอักษรจีน</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">ตอบแล้ว ${answeredCount} / ${quizItems.length} ข้อ (ถูกต้อง ${correctCount} ข้อ)</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${cardsHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function selectMcqOption(qIdx, oIdx) {
+            mcqAnswers[qIdx] = oIdx;
+            if (Object.keys(mcqAnswers).length === quizItems.length) {
+                const correct = quizItems.filter((item, i) => item.mcqOptions[mcqAnswers[i]].hanzi === item.hanzi).length;
+                const pct = Math.round((correct / quizItems.length) * 100);
+                recordChapterQuizScore(pct);
+            }
+            renderActiveQuizMode();
+        }
+
+        /* --- QUIZ MODE C: PINYIN WRITING PRACTICE (ฝึกเขียน/พิมพ์ Pinyin) --- */
+        // Helper to normalize tone marks or tone numbers so learners can type either 'xuexi', 'xue2xi2', or 'xuéxí'
+        function normalizePinyin(str) {
+            if (!str) return '';
+            return str.toLowerCase()
+                .trim()
+                .replace(/\s+/g, '')
+                .replace(/[āáǎà]/g, 'a')
+                .replace(/[ēéěè]/g, 'e')
+                .replace(/[īíǐì]/g, 'i')
+                .replace(/[ōóǒò]/g, 'o')
+                .replace(/[ūúǔùǖǘǚǜü]/g, 'u')
+                .replace(/[1-5]/g, '');
+        }
+
+        function renderPinyinQuiz(container) {
+            let correctCount = 0;
+
+            const rowsHtml = quizItems.map((item, idx) => {
+                const userVal = pinyinInputs[idx] || '';
+                const isCorrect = normalizePinyin(userVal) === normalizePinyin(item.pinyin) && userVal.trim() !== '';
+                if (pinyinChecked && isCorrect) correctCount++;
+
+                let inputBorder = 'border-slate-300 focus:border-indigo-500';
+                let feedbackBadge = '';
+                if (pinyinChecked) {
+                    if (isCorrect) {
+                        inputBorder = 'border-emerald-500 bg-emerald-50/50 text-emerald-800';
+                        feedbackBadge = `<span class="text-xs font-bold text-emerald-600"><i class="fa-solid fa-check mr-1"></i>ถูกต้อง (${item.pinyin})</span>`;
+                    } else {
+                        inputBorder = 'border-rose-400 bg-rose-50/50 text-rose-800';
+                        feedbackBadge = `<span class="text-xs font-bold text-rose-600"><i class="fa-solid fa-xmark mr-1"></i>เฉลย: ${item.pinyin}</span>`;
+                    }
+                }
+
+                return `
+                    <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-center gap-4">
+                            <span class="text-xs font-bold text-slate-400 w-5">${idx + 1}.</span>
+                            <div class="w-14 h-14 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-2xl font-bold hanzi-font text-slate-800 shrink-0">
+                                ${item.hanzi}
+                            </div>
+                            <div>
+                                <p class="text-sm font-semibold text-slate-700">${item.meaning}</p>
+                                <button onclick="speakChinese('${item.hanzi}')" class="mt-1 text-xs font-medium text-indigo-600 hover:underline flex items-center gap-1">
+                                    <i class="fa-solid fa-volume-high"></i> ฟังเสียงออกเสียง
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col sm:items-end gap-1.5 w-full sm:w-64">
+                            <div class="flex items-center gap-2 w-full">
+                                <input type="text"
+                                    value="${userVal}"
+                                    oninput="updatePinyinInput(${idx}, this.value)"
+                                    placeholder="พิมพ์ Pinyin เช่น xuexi"
+                                    class="w-full px-3.5 py-2 rounded-xl border-2 text-sm font-semibold bg-white focus:outline-none transition ${inputBorder}">
+                                <button onclick="clearSinglePinyin(${idx})" class="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="ลบคำตอบข้อนี้">
+                                    <i class="fa-solid fa-eraser"></i>
+                                </button>
+                            </div>
+                            ${feedbackBadge}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            container.innerHTML = `
+                <div class="space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="font-bold text-slate-800">โหมดฝึกเขียน Pinyin: พิมพ์คำอ่าน Pinyin ของคำศัพท์ต่อไปนี้</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">พิมพ์ตัวอักษรปกติ (เช่น <code class="bg-slate-100 px-1 rounded">xuexi</code>) หรือใส่เลขวรรณยุกต์ (เช่น <code class="bg-slate-100 px-1 rounded">xue2xi2</code>) ก็ได้</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            ${pinyinChecked ? `<span class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-100 text-indigo-700">คะแนน: ${correctCount}/${quizItems.length}</span>` : ''}
+                            <button onclick="checkAllPinyin()" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">
+                                <i class="fa-solid fa-check-double mr-1"></i>ตรวจคำตอบทั้งหมด
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        ${rowsHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function updatePinyinInput(idx, val) {
+            pinyinInputs[idx] = val;
+        }
+
+        function clearSinglePinyin(idx) {
+            pinyinInputs[idx] = '';
+            pinyinChecked = false;
+            renderActiveQuizMode();
+        }
+
+        function checkAllPinyin() {
+            pinyinChecked = true;
+            const correct = quizItems.filter((item, idx) => {
+                const val = pinyinInputs[idx] || '';
+                return val.trim() !== '' && normalizePinyin(val) === normalizePinyin(item.pinyin);
+            }).length;
+            const pct = Math.round((correct / quizItems.length) * 100);
+            recordChapterQuizScore(pct);
+            renderActiveQuizMode();
+            showToast(`ตรวจคำตอบเรียบร้อย ได้ ${correct} จาก ${quizItems.length} ข้อ`, 'success');
+        }
+
+        /* --- QUIZ MODE D: FREEHAND DICTATION (ฟังเสียง/ดูความหมาย แล้วเขียนจีน) --- */
+        function renderDictationQuiz(container) {
+            const currentItem = quizItems[dictationIndex];
+
+            container.innerHTML = `
+                <div class="space-y-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
+                        <div>
+                            <h3 class="font-bold text-slate-800">โหมดเขียนตามคำบอก: ฟังเสียงและดูความหมาย แล้วเขียนตัวอักษรจีนลงบนกระดาน</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">ข้อที่ ${dictationIndex + 1} จาก ${quizItems.length} คำ (ลบเขียนใหม่ได้ไม่จำกัด)</p>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            ${quizItems.map((_, i) => `
+                                <button onclick="jumpDictation(${i})" class="w-8 h-8 rounded-lg text-xs font-bold border transition ${i === dictationIndex ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-600 border-slate-200'}">
+                                    ${i + 1}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                        <!-- Prompt Card -->
+                        <div class="bg-slate-50 rounded-2xl p-6 border border-slate-200 text-center space-y-4">
+                            <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">โจทย์คำศัพท์ที่ ${dictationIndex + 1}</span>
+                            <div>
+                                <div class="text-3xl font-bold text-indigo-700">${currentItem.pinyin}</div>
+                                <div class="text-lg font-semibold text-slate-700 mt-1">${currentItem.meaning}</div>
+                            </div>
+
+                            <button onclick="speakChinese('${currentItem.hanzi}')" class="mx-auto px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition flex items-center gap-2 shadow-sm">
+                                <i class="fa-solid fa-volume-high"></i>
+                                <span>กดฟังเสียงคำศัพท์</span>
+                            </button>
+
+                            <!-- Self-Check Reveal Area -->
+                            <div class="pt-4 border-t border-slate-200">
+                                ${dictationRevealed ? `
+                                    <div class="space-y-1">
+                                        <span class="text-xs text-slate-500">เฉลยตัวอักษรจีน:</span>
+                                        <div class="text-5xl font-bold hanzi-font text-emerald-700 py-2">${currentItem.hanzi}</div>
+                                    </div>
+                                ` : `
+                                    <button onclick="revealDictationAnswer()" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-100 text-amber-800 hover:bg-amber-200 transition">
+                                        <i class="fa-solid fa-eye mr-1"></i>กดดูเฉลยเพื่อตรวจลายมือ
+                                    </button>
+                                `}
+                            </div>
+                        </div>
+
+                        <!-- Freehand Dictation Canvas -->
+                        <div class="space-y-3">
+                            <div class="relative w-full aspect-square max-w-[320px] mx-auto bg-amber-50/40 rounded-2xl border-2 border-slate-300 overflow-hidden shadow-inner">
+                                <canvas id="dictation-canvas" class="drawing-canvas w-full h-full block"></canvas>
+                            </div>
+                            <div class="flex justify-center gap-3 max-w-[320px] mx-auto">
+                                <button onclick="clearDictationCanvas()" class="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 transition flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-eraser"></i>
+                                    <span>ลบเขียนใหม่</span>
+                                </button>
+                                <button onclick="nextDictationItem()" class="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition flex items-center justify-center gap-1.5 shadow-sm">
+                                    <span>ข้อถัดไป</span>
+                                    <i class="fa-solid fa-arrow-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            setTimeout(initDictationCanvas, 30);
+        }
+
+        function initDictationCanvas() {
+            dictationCanvas = document.getElementById('dictation-canvas');
+            if (!dictationCanvas) return;
+            dictationCtx = dictationCanvas.getContext('2d');
+
+            const rect = dictationCanvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            dictationCanvas.width = rect.width * dpr;
+            dictationCanvas.height = rect.height * dpr;
+            dictationCtx.scale(dpr, dpr);
+
+            const getCoords = (e) => {
+                const r = dictationCanvas.getBoundingClientRect();
+                return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+            };
+
+            dictationCanvas.onpointerdown = (e) => {
+                e.preventDefault();
+                dictationCanvas.setPointerCapture(e.pointerId);
+                isDictationDrawing = true;
+                currentDictationStroke = [getCoords(e)];
+                redrawDictationCanvas();
+            };
+
+            dictationCanvas.onpointermove = (e) => {
+                if (!isDictationDrawing) return;
+                e.preventDefault();
+                currentDictationStroke.push(getCoords(e));
+                redrawDictationCanvas();
+            };
+
+            const endDraw = () => {
+                if (!isDictationDrawing) return;
+                isDictationDrawing = false;
+                if (currentDictationStroke.length > 0) {
+                    dictationStrokes.push(currentDictationStroke);
+                    currentDictationStroke = [];
+                }
+                redrawDictationCanvas();
+            };
+
+            dictationCanvas.onpointerup = endDraw;
+            dictationCanvas.onpointercancel = endDraw;
+            redrawDictationCanvas();
+        }
+
+        function redrawDictationCanvas() {
+            if (!dictationCanvas || !dictationCtx) return;
+            const rect = dictationCanvas.parentElement.getBoundingClientRect();
+            const currentItem = quizItems[dictationIndex];
+            const watermark = dictationRevealed ? currentItem.hanzi : '';
+            drawTianzigeGrid(dictationCtx, rect.width, rect.height, watermark);
+            renderStrokesOnCanvas(dictationCtx, rect.width, rect.height, dictationStrokes, currentDictationStroke);
+        }
+
+        function clearDictationCanvas() {
+            dictationStrokes = [];
+            currentDictationStroke = [];
+            redrawDictationCanvas();
+        }
+
+        function revealDictationAnswer() {
+            dictationRevealed = true;
+            renderActiveQuizMode();
+        }
+
+        function jumpDictation(idx) {
+            dictationIndex = idx;
+            dictationRevealed = false;
+            dictationStrokes = [];
+            currentDictationStroke = [];
+            renderActiveQuizMode();
+        }
+
+        function nextDictationItem() {
+            dictationIndex = (dictationIndex + 1) % quizItems.length;
+            dictationRevealed = false;
+            dictationStrokes = [];
+            currentDictationStroke = [];
+            renderActiveQuizMode();
+        }
+
+        function recordChapterQuizScore(newScore) {
+            const prev = appState.quizScores[currentQuizChapterId] || 0;
+            if (newScore >= prev) {
+                appState.quizScores[currentQuizChapterId] = newScore;
+                saveProgress();
+            }
+        }
+
+        /* ==========================================================================
+           8. INITIALIZATION ON PAGE LOAD
+           ========================================================================== */
+        window.addEventListener('DOMContentLoaded', () => {
+            loadProgress();
+            initStudyCanvas();
+            navigateTo('home');
+
+            window.addEventListener('resize', () => {
+                if (currentView === 'study') resizeStudyCanvas();
+                if (currentView === 'quiz' && currentQuizMode === 'dictation') initDictationCanvas();
+            });
+        });
+    </script>
+</body>
+</html>
